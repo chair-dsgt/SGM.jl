@@ -116,3 +116,37 @@ end
     # solve dispatches to PNS by default.
     @test IPG.value(IPG.strategy(SGM.solve(sampled_game, timer, scip_optimizer), 1), x1) ≈ 5.0
 end
+
+@testitem "Polymatrix solve method attribute" setup = [Utilities, SCIPOptimizer] begin
+    sampled_optimizers = SCIP.Optimizer[]
+    function sampled_optimizer()
+        optimizer = JuMP.MOI.instantiate(scip_optimizer)
+        push!(sampled_optimizers, optimizer)
+        return optimizer
+    end
+
+    solver = SGM.EquilibriumSolver(scip_optimizer, sampled_optimizer)
+    game = get_rock_paper_scissors_game_usingIPG(; equilibrium_solver = solver)
+    attribute = IPG.RawOptimizerAttribute("polymatrix_solve_method")
+    binary_constraints = JuMP.MOI.NumberOfConstraints{JuMP.MOI.VariableIndex,JuMP.MOI.ZeroOne}()
+
+    @test IPG.supports_attribute(game, attribute)
+    @test IPG.get_attribute(solver, attribute) === :pns
+    IPG.find_equilibrium!(game; max_iter = 1)
+    @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+    @test JuMP.MOI.get(only(sampled_optimizers), binary_constraints) == 0
+
+    @test IPG.set_attribute(game, "polymatrix_solve_method", :sandholm1) === nothing
+    @test_throws ArgumentError IPG.set_attribute(solver, attribute, :unknown)
+    @test IPG.get_attribute(game, attribute) === :sandholm1
+    empty!(sampled_optimizers)
+    IPG.find_equilibrium!(game; max_iter = 1)
+    @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+    @test JuMP.MOI.get(only(sampled_optimizers), binary_constraints) > 0
+
+    empty!(sampled_optimizers)
+    IPG.find_all_equilibria!(game; max_iter = 1)
+    @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+    @test JuMP.MOI.get(only(sampled_optimizers), binary_constraints) == 0
+    @test IPG.get_attribute(solver, attribute) === :sandholm1
+end
