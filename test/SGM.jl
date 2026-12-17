@@ -14,6 +14,46 @@
     @test SGM isa Module
 end
 
+@testitem "Time limit attribute" setup = [Utilities] begin
+    solver = SGM.EquilibriumSolver(nothing)
+    game = get_rock_paper_scissors_game_usingIPG(; equilibrium_solver = solver)
+    attribute = IPG.TimeLimitSec()
+    raw_attribute = IPG.RawOptimizerAttribute("time_limit")
+
+    @test IPG.supports_attribute(solver, attribute)
+    @test IPG.supports_attribute(game, raw_attribute)
+    @test IPG.get_attribute(solver, attribute) === nothing
+    @test IPG.set_attribute(game, "time_limit", 0) === nothing
+    @test IPG.get_attribute(solver, attribute) === 0.0
+    @test IPG.get_attribute(solver, raw_attribute) === 0.0
+    @test IPG.get_attribute(SGM.EquilibriumSolver(nothing), attribute) === nothing
+
+    for find! in (IPG.find_equilibrium!, IPG.find_all_equilibria!)
+        find!(game)
+        @test IPG.termination_status(game) == IPG.TIME_LIMIT
+
+        find!(game; time_limit = Inf, max_iter = 0)
+        @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+        @test IPG.get_attribute(solver, attribute) === 0.0
+    end
+
+    @test_throws ArgumentError IPG.set_attribute(solver, attribute, -1)
+    @test_throws ArgumentError IPG.set_attribute(solver, raw_attribute, NaN)
+    @test IPG.get_attribute(solver, attribute) === 0.0
+    @test !IPG.supports_attribute(solver, "missing")
+    @test_throws ArgumentError IPG.get_attribute(solver, "missing")
+    @test_throws ArgumentError IPG.set_attribute(solver, "missing", 0)
+
+    @test IPG.set_attribute(solver, attribute, Float32(Inf)) === nothing
+    @test IPG.get_attribute(solver, raw_attribute) === nothing
+    IPG.set_attribute(solver, attribute, 60)
+    IPG.find_equilibrium!(game; time_limit = 0)
+    @test IPG.termination_status(game) == IPG.TIME_LIMIT
+    @test IPG.get_attribute(solver, attribute) === 60.0
+    @test IPG.set_attribute(solver, raw_attribute, nothing) === nothing
+    @test IPG.get_attribute(solver, attribute) === nothing
+end
+
 # Covers: sgm_search! on a continuous quadratic game, including the sequence of
 # candidate equilibria it visits (SGM.EquilibriumSolver.candidate_equilibria is
 # SGM-private state) and the no-profitable-deviation certificate.

@@ -24,7 +24,8 @@ include("candidate_solutions.jl")
 
 """
     search!(equilibrium_solver::SGM.EquilibriumSolver, model::IPG.IPGModel; enumeration::Bool = false, 
-                    max_iter::Integer=100, dev_tol::Float64=1e-3, time_limit::Float64=Inf)::Nothing
+            max_iter::Integer=100, dev_tol::Float64=1e-3,
+            time_limit=IPG.get_attribute(equilibrium_solver, IPG.TimeLimitSec()))::Nothing
 
 Run the IPG solution algorithm implemented by `equilibrium_solver` on the IPG model `model`.
 
@@ -32,11 +33,16 @@ If `enumeration` is `false`, the equilibrium solver searches for one equilibrium
 In that case, the equilibrium solver must support equilibria enumeration. 
 
 The result is stored in the equilibrium solver and can be retrieved using `get_equilibrium` or `get_equilibria`.
+
+The search uses the solver's `IPG.TimeLimitSec()` setting by default. An explicit
+`time_limit` overrides it for this search only. Use `nothing` or `Inf` for an
+unlimited search.
 """
 function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel; 
-    enumeration::Bool = false, max_iter::Integer=100, dev_tol::Float64=1e-3, time_limit::Float64=Inf)::Nothing
+    enumeration::Bool = false, max_iter::Integer=100, dev_tol::Float64=1e-3,
+    time_limit = IPG.get_attribute(equilibrium_solver, IPG.TimeLimitSec()))::Nothing
 
-    timer = SGMTimer(time_limit)
+    timer = SGMTimer(something(normalize_time_limit(time_limit), Inf))
 
     try
         equilibrium_solver.termination_status = IPG.INTERRUPTED

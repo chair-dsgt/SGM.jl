@@ -49,6 +49,19 @@ The `supports_enumeration` function returns `true` since SGM.jl supports equilib
 
 The `search!` function runs the equilibrium computation algorithm. The required arguments are the SGM equilibrium solver and the game model. An iteration limit, a deviation tolerance, and a time limit may also be provided. The `enumeration` keyword argument is `false` by default. When `enumeration` is `false`, the SGM algorithm is used to search for one equilibrium. When it is set to `true`, eSGM is used to enumerate all the equilibria of the game. 
 
+Set a persistent wall-clock limit in seconds with `IPG.set_attribute`. The typed `IPG.TimeLimitSec()` attribute and the solver-specific name `"time_limit"` access the same setting. Both equilibrium search methods use it by default. A `time_limit` keyword overrides it for a single search.
+
+```julia
+using IPG
+
+IPG.set_attribute(equilibrium_solver, IPG.TimeLimitSec(), 60)
+IPG.get_attribute(equilibrium_solver, "time_limit")  # 60.0
+IPG.find_equilibrium!(game; time_limit = 5.0)        # This search only
+IPG.set_attribute(equilibrium_solver, "time_limit", nothing)
+```
+
+The default is `nothing`, which gives SGM an unlimited time budget. Positive `Inf` also clears the limit.
+
 The `get_termination_status` function returns the solver's current `IPG.TerminationStatusCode` describing its current state or why it has stopped.
 
 Computed equilibria can be accessed using `get_equilibrium` and `get_equilibria`. The `get_equilibrium` function returns the computed equilibrium, or the first equilibrium when multiple have been found. An index may be passed to `get_equilibrium` to retrieve a particular equilibrium from an enumerated list. The `get_equilibria` function returns the complete list of equilibria and can only be used after an equilibria enumeration.

@@ -15,7 +15,7 @@ IPG = {rev = "main", url = "https://github.com/chair-dsgt/IPG.jl"}
 NormalGames = {rev = "v0.2.0", url = "https://github.com/chair-dsgt/Normal-form-games"}
 
 [compat]
-IPG = "1"
+IPG = "1.1"
 Ipopt = "1.15"
 JuMP = "1.30"
 Juniper = "0.9"
