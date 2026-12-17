@@ -3,6 +3,7 @@ mutable struct SolverOptions
     max_iter::Integer
     dev_tol::Float64
     initialization_method::Symbol
+    polymatrix_solve_method::Symbol
 end
 
 mutable struct EquilibriumSolver <: IPG.EquilibriumSolver
@@ -17,7 +18,7 @@ mutable struct EquilibriumSolver <: IPG.EquilibriumSolver
         return new(
             best_response_optimizer,
             sampled_game_optimizer,
-            SolverOptions(nothing, 100, 1e-3, :feasibility),
+            SolverOptions(nothing, 100, 1e-3, :feasibility, :pns),
             IPG.SOLVE_NOT_CALLED,
             nothing,
             IPG.Profile[],
@@ -43,7 +44,7 @@ function IPG.set_attribute(solver::EquilibriumSolver, ::IPG.TimeLimitSec, value)
 end
 
 function IPG.supports_attribute(::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute)
-    return attribute.name in ("time_limit", "max_iter", "dev_tol", "initialization_method")
+    return attribute.name in ("time_limit", "max_iter", "dev_tol", "initialization_method", "polymatrix_solve_method")
 end
 
 function IPG.get_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute)
@@ -55,6 +56,8 @@ function IPG.get_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimize
         return solver._options.dev_tol
     elseif attribute.name == "initialization_method"
         return solver._options.initialization_method
+    elseif attribute.name == "polymatrix_solve_method"
+        return solver._options.polymatrix_solve_method
     end
     return invoke(IPG.get_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute}, solver, attribute)
 end
@@ -77,6 +80,11 @@ function IPG.set_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimize
             throw(ArgumentError("initialization_method must be :feasibility or :player_alone"))
         end
         solver._options.initialization_method = value
+    elseif attribute.name == "polymatrix_solve_method"
+        if value !== :pns && value !== :sandholm1
+            throw(ArgumentError("polymatrix_solve_method must be :pns or :sandholm1"))
+        end
+        solver._options.polymatrix_solve_method = value
     else
         return invoke(IPG.set_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute,Any}, solver, attribute, value)
     end

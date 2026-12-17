@@ -48,6 +48,13 @@ function solve(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimizer_f
     return solve_PNS(sampled_game, timer, optimizer_factory) # Default value
 end
 
+function solve(sampled_game::PolymatrixSampledGame, timer::SGMTimer, solver::EquilibriumSolver)::IPG.Profile
+    if IPG.get_attribute(solver, "polymatrix_solve_method") === :sandholm1
+        return solve_Sandholm1(sampled_game, timer, solver.sampled_game_optimizer)
+    end
+    return solve_PNS(sampled_game, timer, solver.sampled_game_optimizer)
+end
+
 "Compute all (mixed) Nash equilibria for the sampled game using PNS."
 function solve_all(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimizer_factory)::Vector{IPG.Profile}
     normal_sampled_game = normal_game(sampled_game)

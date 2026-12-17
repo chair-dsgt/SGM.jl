@@ -81,6 +81,13 @@ IPG.find_equilibrium!(game)
 IPG.set_attribute(game, "initialization_method", :feasibility)
 ```
 
+The raw solver attribute `"polymatrix_solve_method"` selects the sampled-game solver used by `IPG.find_equilibrium!` for polymatrix games. It accepts `:pns` (default) or `:sandholm1` (Sandholm's first big-M formulation). Polymatrix enumeration through `IPG.find_all_equilibria!` uses PNS. Normal-form sampled games use their own solver.
+
+```julia
+IPG.set_attribute(game, "polymatrix_solve_method", :sandholm1)
+IPG.find_equilibrium!(game)
+```
+
 The `get_termination_status` function returns the solver's current `IPG.TerminationStatusCode` describing its current state or why it has stopped.
 
 Computed equilibria can be accessed using `get_equilibrium` and `get_equilibria`. The `get_equilibrium` function returns the computed equilibrium, or the first equilibrium when multiple have been found. An index may be passed to `get_equilibrium` to retrieve a particular equilibrium from an enumerated list. The `get_equilibria` function returns the complete list of equilibria and can only be used after an equilibria enumeration.

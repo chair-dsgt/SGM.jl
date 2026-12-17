@@ -39,6 +39,8 @@ only. Use `nothing` or `Inf` for an unlimited time budget.
 
 The solver's `"initialization_method"` attribute selects how the initial
 strategies are computed.
+The `"polymatrix_solve_method"` attribute selects the sampled-game solver
+when searching for one equilibrium in a polymatrix game.
 """
 function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel;
     enumeration::Bool = false,
@@ -86,7 +88,7 @@ function sgm_search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel,
     payoff_improvements = Vector{Tuple{Int,Float64}}()
     for iter in 1:max_iter
         ### Step 2: Solve sampled game
-        candidate_equilibrium = solve(sampled_game, timer, equilibrium_solver.sampled_game_optimizer)
+        candidate_equilibrium = solve(sampled_game, timer, equilibrium_solver)
         check_time(timer)
         push!(equilibrium_solver.candidate_equilibria, candidate_equilibrium)
     
