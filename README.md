@@ -62,6 +62,14 @@ IPG.set_attribute(equilibrium_solver, "time_limit", nothing)
 
 The default is `nothing`, which gives SGM an unlimited time budget. Positive `Inf` also clears the limit.
 
+The raw solver attributes `"max_iter"` and `"dev_tol"` set the iteration limit and deviation tolerance for both search methods. They default to `100` and `1e-3`. Set `"max_iter"` to a nonnegative integer and `"dev_tol"` to a finite nonnegative number.
+
+```julia
+IPG.set_attribute(game, "max_iter", 200)
+IPG.set_attribute(game, "dev_tol", 1e-4)
+IPG.find_equilibrium!(game; max_iter = 50)  # This search only
+```
+
 The `get_termination_status` function returns the solver's current `IPG.TerminationStatusCode` describing its current state or why it has stopped.
 
 Computed equilibria can be accessed using `get_equilibrium` and `get_equilibria`. The `get_equilibrium` function returns the computed equilibrium, or the first equilibrium when multiple have been found. An index may be passed to `get_equilibrium` to retrieve a particular equilibrium from an enumerated list. The `get_equilibria` function returns the complete list of equilibria and can only be used after an equilibria enumeration.

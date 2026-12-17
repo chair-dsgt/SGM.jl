@@ -54,6 +54,42 @@ end
     @test IPG.get_attribute(solver, attribute) === nothing
 end
 
+@testitem "Search attributes" setup = [Utilities, SCIPOptimizer] begin
+    solver = SGM.EquilibriumSolver(scip_optimizer)
+    game = get_rock_paper_scissors_game_usingIPG(; equilibrium_solver = solver)
+    max_iter = IPG.RawOptimizerAttribute("max_iter")
+    dev_tol = IPG.RawOptimizerAttribute("dev_tol")
+
+    @test IPG.supports_attribute(game, max_iter)
+    @test IPG.supports_attribute(solver, "dev_tol")
+    @test IPG.get_attribute(solver, max_iter) === 100
+    @test IPG.get_attribute(game, "dev_tol") === 1e-3
+    @test IPG.set_attribute(game, max_iter, 0) === nothing
+    @test IPG.set_attribute(solver, "dev_tol", 2) === nothing
+
+    for find! in (IPG.find_equilibrium!, IPG.find_all_equilibria!)
+        find!(game)
+        @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+    end
+
+    IPG.find_equilibrium!(game; max_iter = 1)
+    @test IPG.termination_status(game) == IPG.EQUILIBRIUM_FOUND
+    @test IPG.get_attribute(game, "max_iter") === 0
+
+    IPG.set_attribute(game, "max_iter", 1)
+    IPG.find_equilibrium!(game; dev_tol = 0.0)
+    @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+    @test IPG.get_attribute(solver, dev_tol) === 2.0
+
+    @test_throws ArgumentError IPG.set_attribute(game, max_iter, -1)
+    @test_throws ArgumentError IPG.set_attribute(game, max_iter, 1.5)
+    @test_throws ArgumentError IPG.set_attribute(game, dev_tol, -1.0)
+    @test_throws ArgumentError IPG.set_attribute(game, dev_tol, NaN)
+    @test_throws ArgumentError IPG.set_attribute(game, dev_tol, Inf)
+    @test IPG.get_attribute(game, max_iter) === 1
+    @test IPG.get_attribute(game, dev_tol) === 2.0
+end
+
 # Covers: sgm_search! on a continuous quadratic game, including the sequence of
 # candidate equilibria it visits (SGM.EquilibriumSolver.candidate_equilibria is
 # SGM-private state) and the no-profitable-deviation certificate.

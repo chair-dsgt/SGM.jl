@@ -1,5 +1,7 @@
 mutable struct SolverOptions
     time_limit::Union{Nothing,Float64}
+    max_iter::Integer
+    dev_tol::Float64
 end
 
 mutable struct EquilibriumSolver <: IPG.EquilibriumSolver
@@ -14,7 +16,7 @@ mutable struct EquilibriumSolver <: IPG.EquilibriumSolver
         return new(
             best_response_optimizer,
             sampled_game_optimizer,
-            SolverOptions(nothing),
+            SolverOptions(nothing, 100, 1e-3),
             IPG.SOLVE_NOT_CALLED,
             nothing,
             IPG.Profile[],
@@ -40,21 +42,37 @@ function IPG.set_attribute(solver::EquilibriumSolver, ::IPG.TimeLimitSec, value)
 end
 
 function IPG.supports_attribute(::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute)
-    return attribute.name == "time_limit"
+    return attribute.name in ("time_limit", "max_iter", "dev_tol")
 end
 
 function IPG.get_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute)
-    if IPG.supports_attribute(solver, attribute)
+    if attribute.name == "time_limit"
         return IPG.get_attribute(solver, IPG.TimeLimitSec())
+    elseif attribute.name == "max_iter"
+        return solver._options.max_iter
+    elseif attribute.name == "dev_tol"
+        return solver._options.dev_tol
     end
     return invoke(IPG.get_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute}, solver, attribute)
 end
 
 function IPG.set_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute, value)
-    if IPG.supports_attribute(solver, attribute)
+    if attribute.name == "time_limit"
         return IPG.set_attribute(solver, IPG.TimeLimitSec(), value)
+    elseif attribute.name == "max_iter"
+        if !(value isa Integer && value >= 0)
+            throw(ArgumentError("max_iter must be a nonnegative integer"))
+        end
+        solver._options.max_iter = value
+    elseif attribute.name == "dev_tol"
+        if !(value isa Real && value >= 0 && isfinite(Float64(value)))
+            throw(ArgumentError("dev_tol must be a finite nonnegative number representable as Float64"))
+        end
+        solver._options.dev_tol = Float64(value)
+    else
+        return invoke(IPG.set_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute,Any}, solver, attribute, value)
     end
-    return invoke(IPG.set_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute,Any}, solver, attribute, value)
+    return nothing
 end
 
 """
