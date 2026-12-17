@@ -1,6 +1,11 @@
+mutable struct SolverOptions
+    time_limit::Union{Nothing,Float64}
+end
+
 mutable struct EquilibriumSolver <: IPG.EquilibriumSolver
     best_response_optimizer
     sampled_game_optimizer
+    _options::SolverOptions
     termination_status::IPG.TerminationStatusCode
     equilibrium::Union{Nothing,IPG.Profile}
     equilibria::Vector{IPG.Profile}
@@ -9,6 +14,7 @@ mutable struct EquilibriumSolver <: IPG.EquilibriumSolver
         return new(
             best_response_optimizer,
             sampled_game_optimizer,
+            SolverOptions(nothing),
             IPG.SOLVE_NOT_CALLED,
             nothing,
             IPG.Profile[],
@@ -20,6 +26,35 @@ function EquilibriumSolver(mip_optimizer)
         mip_optimizer,
         mip_optimizer,
     )
+end
+
+IPG.supports_attribute(::EquilibriumSolver, ::IPG.TimeLimitSec) = true
+
+function IPG.get_attribute(solver::EquilibriumSolver, ::IPG.TimeLimitSec)
+    return solver._options.time_limit
+end
+
+function IPG.set_attribute(solver::EquilibriumSolver, ::IPG.TimeLimitSec, value)
+    solver._options.time_limit = normalize_time_limit(value)
+    return nothing
+end
+
+function IPG.supports_attribute(::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute)
+    return attribute.name == "time_limit"
+end
+
+function IPG.get_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute)
+    if IPG.supports_attribute(solver, attribute)
+        return IPG.get_attribute(solver, IPG.TimeLimitSec())
+    end
+    return invoke(IPG.get_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute}, solver, attribute)
+end
+
+function IPG.set_attribute(solver::EquilibriumSolver, attribute::IPG.RawOptimizerAttribute, value)
+    if IPG.supports_attribute(solver, attribute)
+        return IPG.set_attribute(solver, IPG.TimeLimitSec(), value)
+    end
+    return invoke(IPG.set_attribute, Tuple{IPG.EquilibriumSolver,IPG.AbstractSolverAttribute,Any}, solver, attribute, value)
 end
 
 """
