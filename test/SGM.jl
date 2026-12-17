@@ -263,3 +263,43 @@ end
         @test all(value == 0.0 for value in values(strategy.variable_values))
     end
 end
+
+@testitem "Player-alone initialization" setup = [Utilities, SCIPOptimizer] begin
+    solver = SGM.EquilibriumSolver(scip_optimizer)
+    game = IPG.IPGModel(2, solver)
+    IPG.@variable(game, 1, x, Bin)
+    IPG.@variable(game, 1, z, Bin, start = 0.0)
+    IPG.@constraint(game, 1, z == x)
+    IPG.@variable(game, 2, y, Bin, start = 1.0)
+    IPG.@variable(game, 2, w, Bin, start = 1.0)
+    IPG.@constraint(game, 2, y == 1)
+    IPG.@payoff(game, 1, Min, (2 * y - 1) * x)
+    IPG.@payoff(game, 2, Min, w)
+
+    attribute = IPG.RawOptimizerAttribute("initialization_method")
+    @test IPG.supports_attribute(solver, attribute)
+    @test IPG.supports_attribute(game, "initialization_method")
+    @test IPG.get_attribute(solver, attribute) === :feasibility
+    @test IPG.set_attribute(game, "initialization_method", :player_alone) === nothing
+    @test_throws ArgumentError IPG.set_attribute(game, attribute, :unknown)
+    @test IPG.get_attribute(game, attribute) === :player_alone
+    @test IPG.get_attribute(SGM.EquilibriumSolver(scip_optimizer), attribute) === :feasibility
+
+    for find! in (IPG.find_equilibrium!, IPG.find_all_equilibria!)
+        find!(game; max_iter = 1)
+        @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
+        candidate = only(solver.candidate_equilibria)
+        @test only(candidate[1].supp).variable_values == Dict(x => 1.0, z => 1.0)
+        @test only(candidate[2].supp).variable_values == Dict(y => 1.0, w => 1.0)
+
+        find!(game; time_limit = 0)
+        @test IPG.termination_status(game) == IPG.TIME_LIMIT
+    end
+
+    @test JuMP.start_value(x) === nothing
+    @test JuMP.start_value(z) === 0.0
+    IPG.@constraint(game, 1, x <= -1)
+    @test_throws "Player 1 initialization returned no feasible strategy" IPG.find_equilibrium!(game)
+    @test IPG.set_attribute(solver, attribute, :feasibility) === nothing
+    @test IPG.get_attribute(game, attribute) === :feasibility
+end
