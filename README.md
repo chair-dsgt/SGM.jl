@@ -70,6 +70,17 @@ IPG.set_attribute(game, "dev_tol", 1e-4)
 IPG.find_equilibrium!(game; max_iter = 50)  # This search only
 ```
 
+The raw solver attribute `"initialization_method"` selects how both search methods seed the sampled game. A player's complete JuMP start values take precedence. When a start value is missing, the selected method computes the player's entire strategy.
+
+- `:feasibility` (default) solves the player's feasibility problem.
+- `:player_alone` optimizes the player's payoff with every opponent's decision variables set to zero. Those zeros are used to evaluate the payoff and can lie outside the opponents' feasible sets.
+
+```julia
+IPG.set_attribute(game, "initialization_method", :player_alone)
+IPG.find_equilibrium!(game)
+IPG.set_attribute(game, "initialization_method", :feasibility)
+```
+
 The `get_termination_status` function returns the solver's current `IPG.TerminationStatusCode` describing its current state or why it has stopped.
 
 Computed equilibria can be accessed using `get_equilibrium` and `get_equilibria`. The `get_equilibrium` function returns the computed equilibrium, or the first equilibrium when multiple have been found. An index may be passed to `get_equilibrium` to retrieve a particular equilibrium from an enumerated list. The `get_equilibria` function returns the complete list of equilibria and can only be used after an equilibria enumeration.

@@ -58,3 +58,58 @@ function initialize_strategies(players::Vector{JuMP.Model}, num_players::Int, op
     
     return initial_sampled_strategies
 end
+
+function initialize_strategies(
+    model::IPG.IPGModel, solver::EquilibriumSolver, timer::SGMTimer,
+)::Vector{Vector{IPG.PureStrategy}}
+    if IPG.get_attribute(solver, "initialization_method") === :feasibility
+        return initialize_strategies(model.players, length(model.players), solver.best_response_optimizer, timer)
+    elseif IPG.get_attribute(solver, "initialization_method") === :player_alone
+        return initialize_strategies_player_alone(model, solver.best_response_optimizer, timer)
+    else
+        # the third case here should never be reached because we do not allow setting the
+        # initialization to anything other than the above options.
+        error("Unknown initialization method: $(IPG.get_attribute(solver, "initialization_method"))")
+    end
+end
+
+function initialize_strategies_player_alone(
+    model::IPG.IPGModel, optimizer_factory, timer::SGMTimer,
+)::Vector{Vector{IPG.PureStrategy}}
+    check_time(timer)
+    player_variables = IPG.get_player_variables.(model.players)
+    zero_profile = [
+        IPG.PureStrategy(id, Dict{JuMP.VariableRef,Float64}(variable => 0.0 for variable in variables))
+        for (id, variables) in enumerate(player_variables)
+    ]
+
+    sampled_strategies = IPG.empty_strategy_sample(length(model.players))
+    for (id, variables) in enumerate(player_variables)
+        check_time(timer)
+        values = JuMP.start_value.(variables)
+        if nothing in values
+            opponents = [strategy for strategy in zero_profile if strategy.id != id]
+            response_model, reference_map = IPG.get_best_response_model(model, id, opponents, optimizer_factory)
+            JuMP.set_silent(response_model)
+            time_limit = remaining_time(timer)
+            time_limit <= 0.0 && throw(TimeLimitException())
+            if isfinite(time_limit)
+                JuMP.set_time_limit_sec(response_model, time_limit)
+            end
+            JuMP.optimize!(response_model)
+            check_time(timer)
+
+            status = JuMP.termination_status(response_model)
+            if isfinite(time_limit) && status == JuMP.MOI.TIME_LIMIT
+                throw(TimeLimitException())
+            end
+            if JuMP.primal_status(response_model) != JuMP.MOI.FEASIBLE_POINT
+                error("Player $id initialization returned no feasible strategy ($status)")
+            end
+            values = [JuMP.value(reference_map[variable]) for variable in variables]
+        end
+        strategy = IPG.PureStrategy(id, Dict{JuMP.VariableRef,Float64}(zip(variables, values)))
+        push!(sampled_strategies[id], strategy)
+    end
+    return sampled_strategies
+end

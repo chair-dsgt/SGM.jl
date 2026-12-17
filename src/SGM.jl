@@ -36,6 +36,9 @@ The result is stored in the equilibrium solver and can be retrieved using `get_e
 The search uses the solver's `"max_iter"`, `"dev_tol"`, and `IPG.TimeLimitSec()`
 settings by default. Explicit keywords override their settings for this search
 only. Use `nothing` or `Inf` for an unlimited time budget.
+
+The solver's `"initialization_method"` attribute selects how the initial
+strategies are computed.
 """
 function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel;
     enumeration::Bool = false,
@@ -68,14 +71,13 @@ function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel;
 end
 
 function sgm_search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel, max_iter::Integer, dev_tol::Float64, timer::SGMTimer)::Nothing   
-    players = model.players
-    num_players = length(players)
+    num_players = length(model.players)
     check_time(timer)
     
     # SGM algorithm:
     
     ### Step 1: Initialization of sampled game
-    sampled_strategies = initialize_strategies(players, num_players, equilibrium_solver.best_response_optimizer, timer)
+    sampled_strategies = initialize_strategies(model, equilibrium_solver, timer)
     check_time(timer)
     sampled_game = initialize_sampled_game(model, sampled_strategies, timer)
     check_time(timer)
@@ -113,14 +115,13 @@ function sgm_search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel,
 end
 
 function esgm_search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel, max_iter::Integer, dev_tol::Float64, timer::SGMTimer)::Nothing
-    players = model.players
-    num_players = length(players)
+    num_players = length(model.players)
     check_time(timer)
     
     # eSGM algorithm:
     
     ### Initialization of sampled game
-    sampled_strategies = initialize_strategies(players, num_players, equilibrium_solver.best_response_optimizer, timer)
+    sampled_strategies = initialize_strategies(model, equilibrium_solver, timer)
     check_time(timer)
     sampled_game = initialize_sampled_game(model, sampled_strategies, timer)
     check_time(timer)
