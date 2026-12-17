@@ -23,9 +23,8 @@ include("candidate_solutions.jl")
 
 
 """
-    search!(equilibrium_solver::SGM.EquilibriumSolver, model::IPG.IPGModel; enumeration::Bool = false, 
-            max_iter::Integer=100, dev_tol::Float64=1e-3,
-            time_limit=IPG.get_attribute(equilibrium_solver, IPG.TimeLimitSec()))::Nothing
+    search!(equilibrium_solver::SGM.EquilibriumSolver, model::IPG.IPGModel;
+            enumeration::Bool = false, max_iter, dev_tol, time_limit)::Nothing
 
 Run the IPG solution algorithm implemented by `equilibrium_solver` on the IPG model `model`.
 
@@ -34,12 +33,14 @@ In that case, the equilibrium solver must support equilibria enumeration.
 
 The result is stored in the equilibrium solver and can be retrieved using `get_equilibrium` or `get_equilibria`.
 
-The search uses the solver's `IPG.TimeLimitSec()` setting by default. An explicit
-`time_limit` overrides it for this search only. Use `nothing` or `Inf` for an
-unlimited search.
+The search uses the solver's `"max_iter"`, `"dev_tol"`, and `IPG.TimeLimitSec()`
+settings by default. Explicit keywords override their settings for this search
+only. Use `nothing` or `Inf` for an unlimited time budget.
 """
-function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel; 
-    enumeration::Bool = false, max_iter::Integer=100, dev_tol::Float64=1e-3,
+function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel;
+    enumeration::Bool = false,
+    max_iter::Integer = IPG.get_attribute(equilibrium_solver, "max_iter"),
+    dev_tol::Float64 = IPG.get_attribute(equilibrium_solver, "dev_tol"),
     time_limit = IPG.get_attribute(equilibrium_solver, IPG.TimeLimitSec()))::Nothing
 
     timer = SGMTimer(something(normalize_time_limit(time_limit), Inf))
