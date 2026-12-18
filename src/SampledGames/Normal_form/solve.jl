@@ -3,6 +3,15 @@ function solve_normal_form(sampled_game::NormalFormSampledGame, timer::SGMTimer,
 
     sol = compute_nash_equilibria(sampled_game.nGame, optimizer_factory, remaining_time(timer))
     check_time(timer)
+
+    status = JuMP.termination_status(sol[5])
+    primal_status = JuMP.primal_status(sol[5])
+    if status == JuMP.MOI.TIME_LIMIT
+        throw(TimeLimitException())
+    elseif !(status in (JuMP.MOI.OPTIMAL, JuMP.MOI.LOCALLY_SOLVED) && primal_status == JuMP.MOI.FEASIBLE_POINT)
+        error("Normal-form solve failed ($status, $primal_status)")
+    end
+
     multiplayer_eq = sol[3]
 
     profile = IPG.Strategy[]

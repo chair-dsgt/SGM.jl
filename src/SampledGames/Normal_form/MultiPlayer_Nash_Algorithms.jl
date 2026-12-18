@@ -25,7 +25,9 @@ function compute_nash_equilibria(my_game::NGame, optimizer_factory, timelimit::F
 
     set_silent(model)
     # Enforce time limit
-    set_time_limit_sec(model, timelimit)
+    if isfinite(timelimit)
+        set_time_limit_sec(model, timelimit)
+    end
 
     # Minimum and maximum utility of each player
     # For each player i, find the minimum utility across all profiles for that player
