@@ -39,8 +39,8 @@ only. Use `nothing` or `Inf` for an unlimited time budget.
 
 The solver's `"initialization_method"` attribute selects how the initial
 strategies are computed.
-The `"polymatrix_solve_method"` attribute selects the sampled-game solver
-when searching for one equilibrium in a polymatrix game.
+The `"polymatrix_solve_method"` attribute selects the polymatrix sampled-game
+solver.
 """
 function search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel;
     enumeration::Bool = false,
@@ -134,7 +134,7 @@ function esgm_search!(equilibrium_solver::EquilibriumSolver, model::IPG.IPGModel
 
     for iter in 1:max_iter
         ### Master problem
-        candidate_equilibria = solve_all(sampled_game, timer, equilibrium_solver.sampled_game_optimizer)
+        candidate_equilibria = solve_all(sampled_game, timer, equilibrium_solver)
 
         check_time(timer)
         append!(equilibrium_solver.candidate_equilibria, candidate_equilibria)

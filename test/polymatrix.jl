@@ -109,8 +109,6 @@ end
         @test IPG.value(IPG.strategy(equilibrium, 2), x2) ≈ 1.0
     end
 
-    # solve_Sandholm1 shifts the polymatrix to remove negative entries, but on a
-    # deep copy, so the caller's sampled game is left intact.
     @test sampled_game.polymatrix == SGM.get_polymatrix(game, strategies, timer)
 
     # solve dispatches to PNS by default.
@@ -147,6 +145,48 @@ end
     empty!(sampled_optimizers)
     IPG.find_all_equilibria!(game; max_iter = 1)
     @test IPG.termination_status(game) == IPG.ITERATION_LIMIT
-    @test JuMP.MOI.get(only(sampled_optimizers), binary_constraints) == 0
+    @test JuMP.MOI.get(only(sampled_optimizers), binary_constraints) > 0
     @test IPG.get_attribute(solver, attribute) === :sandholm1
+end
+
+@testitem "Polymatrix equilibrium enumeration" setup = [Utilities, SCIPOptimizer] begin
+    solver = SGM.EquilibriumSolver(scip_optimizer)
+    game = IPG.IPGModel(2, solver)
+    IPG.@variable(game, 1, x, Bin, start = 0.0)
+    IPG.@variable(game, 2, y, Bin, start = 0.0)
+    IPG.@payoff(game, 1, Max, 2 * x * y - x - y)
+    IPG.@payoff(game, 2, Max, 2 * x * y - x - y)
+    strategies = [
+        [IPG.PureStrategy(1, Dict(x => value)) for value in (0.0, 1.0)],
+        [IPG.PureStrategy(2, Dict(y => value)) for value in (0.0, 1.0)],
+    ]
+    sampled_game = SGM.PolymatrixSampledGame(game, strategies, SGM.SGMTimer(Inf))
+
+    for method in (:pns, :sandholm1)
+        IPG.set_attribute(game, "polymatrix_solve_method", method)
+        profiles = SGM.solve_all(sampled_game, SGM.SGMTimer(Inf), solver)
+        values = sort([[IPG.value(profile, x), IPG.value(profile, y)] for profile in profiles])
+        @test values ≈ [[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]]
+    end
+    @test sampled_game.polymatrix == SGM.get_polymatrix(game, strategies, SGM.SGMTimer(Inf))
+
+    function stopping_optimizer(status)
+        optimizer = JuMP.MOI.Utilities.MockOptimizer(
+            JuMP.MOI.Utilities.UniversalFallback(JuMP.MOI.Utilities.Model{Float64}()),
+        )
+        JuMP.MOI.Utilities.set_mock_optimize!(
+            optimizer,
+            mock -> JuMP.MOI.Utilities.mock_optimize!(mock, [1.0, 1.0, 1.0, 1.0, 0.0, 0.0]),
+            mock -> JuMP.MOI.Utilities.mock_optimize!(mock, status),
+        )
+        return optimizer
+    end
+
+    solver.sampled_game_optimizer = () -> stopping_optimizer(JuMP.MOI.TIME_LIMIT)
+    IPG.find_all_equilibria!(game)
+    @test IPG.termination_status(game) == IPG.TIME_LIMIT
+
+    solver.sampled_game_optimizer = () -> stopping_optimizer(JuMP.MOI.OTHER_LIMIT)
+    @test_throws "Sandholm1 failed to solve the sampled game" IPG.find_all_equilibria!(game)
+    @test IPG.termination_status(game) == IPG.INTERRUPTED
 end
