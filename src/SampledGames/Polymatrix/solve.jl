@@ -92,13 +92,19 @@ end
 function solve(sampled_game::PolymatrixSampledGame, timer::SGMTimer, solver::EquilibriumSolver)::IPG.Profile
     if IPG.get_attribute(solver, "polymatrix_solve_method") === :sandholm1
         return solve_Sandholm1(sampled_game, timer, solver.sampled_game_optimizer)
+    elseif IPG.get_attribute(solver, "polymatrix_solve_method") === :pns
+        return solve_PNS(sampled_game, timer, solver.sampled_game_optimizer)
+    else
+        error("Unknown polymatrix solve method: $(IPG.get_attribute(solver, "polymatrix_solve_method"))")
     end
-    return solve_PNS(sampled_game, timer, solver.sampled_game_optimizer)
 end
 
 function solve_all(sampled_game::PolymatrixSampledGame, timer::SGMTimer, solver::EquilibriumSolver)::Vector{IPG.Profile}
     if IPG.get_attribute(solver, "polymatrix_solve_method") === :sandholm1
         return solve_all_Sandholm1(sampled_game, timer, solver.sampled_game_optimizer)
+    elseif IPG.get_attribute(solver, "polymatrix_solve_method") === :pns
+        return solve_all_PNS(sampled_game, timer, solver.sampled_game_optimizer)
+    else
+        error("Unknown polymatrix solve method: $(IPG.get_attribute(solver, "polymatrix_solve_method"))")
     end
-    return solve_all_PNS(sampled_game, timer, solver.sampled_game_optimizer)
 end
