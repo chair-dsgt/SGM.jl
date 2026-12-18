@@ -150,6 +150,56 @@ end
     @test IPG.get_attribute(solver, attribute) === :sandholm1
 end
 
+"""
+Check that both polymatrix solvers pass the remaining SGM budget to their
+optimizers, preserve factory limits for unlimited searches, and propagate
+subsolver timeouts during single-equilibrium search and enumeration.
+"""
+@testitem "Polymatrix time limits" setup = [Utilities, SCIPOptimizer] begin
+    game = IPG.IPGModel(2)
+    IPG.@variable(game, 1, x, Bin, start = 0.0)
+    IPG.@variable(game, 2, y, Bin, start = 0.0)
+    IPG.@payoff(game, 1, Max, 2 * x * y - x - y)
+    IPG.@payoff(game, 2, Max, 2 * x * y - x - y)
+    strategies = [
+        [IPG.PureStrategy(1, Dict(x => value)) for value in (0.0, 1.0)],
+        [IPG.PureStrategy(2, Dict(y => value)) for value in (0.0, 1.0)],
+    ]
+    sampled_game = SGM.PolymatrixSampledGame(game, strategies, SGM.SGMTimer(Inf))
+
+    optimizers = SCIP.Optimizer[]
+    function recording_factory(limit)
+        optimizer = JuMP.MOI.instantiate(scip_optimizer)
+        JuMP.MOI.set(optimizer, JuMP.MOI.TimeLimitSec(), limit)
+        push!(optimizers, optimizer)
+        return optimizer
+    end
+
+    function timeout_factory()
+        optimizer = JuMP.MOI.Utilities.MockOptimizer(
+            JuMP.MOI.Utilities.UniversalFallback(JuMP.MOI.Utilities.Model{Float64}()),
+        )
+        JuMP.MOI.Utilities.set_mock_optimize!(optimizer, mock -> JuMP.MOI.Utilities.mock_optimize!(mock, JuMP.MOI.TIME_LIMIT))
+        return optimizer
+    end
+
+    for solve in (SGM.solve_PNS, SGM.solve_all_PNS, SGM.solve_Sandholm1, SGM.solve_all_Sandholm1)
+        for limit in (nothing, 900.0)
+            empty!(optimizers)
+            solve(sampled_game, SGM.SGMTimer(Inf), () -> recording_factory(limit))
+            @test !isempty(optimizers)
+            @test all(opt -> JuMP.MOI.get(opt, JuMP.MOI.TimeLimitSec()) == limit, optimizers)
+        end
+
+        empty!(optimizers)
+        solve(sampled_game, SGM.SGMTimer(600.0), () -> recording_factory(nothing))
+        @test !isempty(optimizers)
+        @test all(opt -> 300.0 < JuMP.MOI.get(opt, JuMP.MOI.TimeLimitSec()) <= 600.0, optimizers)
+
+        @test_throws SGM.TimeLimitException solve(sampled_game, SGM.SGMTimer(Inf), timeout_factory)
+    end
+end
+
 @testitem "Polymatrix equilibrium enumeration" setup = [Utilities, SCIPOptimizer] begin
     solver = SGM.EquilibriumSolver(scip_optimizer)
     game = IPG.IPGModel(2, solver)
