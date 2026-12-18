@@ -187,6 +187,8 @@ end
 @testitem "Example three-player game" setup = [Utilities, SCIPOptimizer] begin     # From "When do Mixed-Integer Games Admit Rational Equilibria?"
     game = get_example_three_player_game_usingIPG(equilibrium_solver = SGM.EquilibriumSolver(scip_optimizer))
 
+    IPG.set_attribute(game, "polymatrix_solve_method", :sandholm1)
+
     @test IPG.termination_status(game) == IPG.SOLVE_NOT_CALLED
 
     @test IPG.find_equilibrium!(game; dev_tol=E_SGM) === nothing
