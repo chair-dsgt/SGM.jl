@@ -22,8 +22,10 @@ function solve_PNS(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimiz
     normal_sampled_game = normal_game(sampled_game)
 
     check_time(timer)
-    _, _, equilibria = NormalGames.NashEquilibriaPNS(normal_sampled_game, optimizer_factory, false, false, true, remaining_time(timer))
+    time_limit = remaining_time(timer)
+    result, _, equilibria = NormalGames.NashEquilibriaPNS(normal_sampled_game, optimizer_factory, false, false, isfinite(time_limit), time_limit)
     check_time(timer)
+    result == "TL" && throw(TimeLimitException())
 
     equilibrium = equilibria[1]  # take the first Nash equilibrium
 
@@ -35,8 +37,10 @@ function solve_all_PNS(sampled_game::PolymatrixSampledGame, timer::SGMTimer, opt
     normal_sampled_game = normal_game(sampled_game)
 
     check_time(timer)
-    _, _, equilibria = NormalGames.NashEquilibriaPNS(normal_sampled_game, optimizer_factory, true, false, true, remaining_time(timer))
+    time_limit = remaining_time(timer)
+    result, _, equilibria = NormalGames.NashEquilibriaPNS(normal_sampled_game, optimizer_factory, true, false, isfinite(time_limit), time_limit)
     check_time(timer)
+    result == "TL" && throw(TimeLimitException())
 
     equilibrium_profiles = Vector{IPG.Profile}()
     for equilibrium in equilibria
@@ -67,11 +71,11 @@ function sandholm1_equilibria(sampled_game::PolymatrixSampledGame, timer::SGMTim
     model = "NaN"
     support, y, v, x = [], [], [], []
     while true
-        # Preserve NormalGames' default per-solve limit and respect SGM's remaining budget.
-        time_limit = min(300.0, remaining_time(timer))
+        time_limit = remaining_time(timer)
         time_limit <= 0.0 && throw(TimeLimitException())
         _, _, equilibrium, support, model, y, v, x = NormalGames.NashEquilibria2(
-            normal_sampled_game, optimizer_factory, model, support, y, v, x, time_limit,
+            normal_sampled_game, optimizer_factory, model, support, y, v, x,
+            isfinite(time_limit) ? time_limit : nothing,
         )
         check_time(timer)
         status = JuMP.termination_status(model)
