@@ -32,16 +32,40 @@ end
 
 "Compute a (mixed) Nash equilibrium for the sampled game using Formulation 1 (Big-M) of Sandholm et al. (2005)."
 function solve_Sandholm1(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimizer_factory)::IPG.Profile
-    sampled_game_copy = deepcopy(sampled_game) # to not permanently modify the game for future use
-    negative_polymatrix_preprocessing!(sampled_game_copy.polymatrix) # because this method doesn't support polymatrices with negative entries
+    return only(sandholm1_equilibria(sampled_game, timer, optimizer_factory; all_equilibria = false))
+end
+
+function sandholm1_equilibria(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimizer_factory; all_equilibria::Bool)::Vector{IPG.Profile}
     check_time(timer)
 
+    sampled_game_copy = PolymatrixSampledGame(sampled_game.strategy_sample, deepcopy(sampled_game.polymatrix))
+    negative_polymatrix_preprocessing!(sampled_game_copy.polymatrix)
     normal_sampled_game = normal_game(sampled_game_copy)
 
-    _, _, equilibrium, _, _, _, _, _ = NormalGames.NashEquilibria2(normal_sampled_game, optimizer_factory)
-    check_time(timer)
+    equilibria = IPG.Profile[]
+    model = "NaN"
+    support, y, v, x = [], [], [], []
+    while true
+        # Preserve NormalGames' default per-solve limit and respect SGM's remaining budget.
+        time_limit = min(300.0, remaining_time(timer))
+        time_limit <= 0.0 && throw(TimeLimitException())
+        _, _, equilibrium, support, model, y, v, x = NormalGames.NashEquilibria2(
+            normal_sampled_game, optimizer_factory, model, support, y, v, x, time_limit,
+        )
+        check_time(timer)
+        status = JuMP.termination_status(model)
+        if status == JuMP.MOI.TIME_LIMIT
+            throw(TimeLimitException())
+        elseif status == JuMP.MOI.INFEASIBLE && !isempty(equilibria)
+            return equilibria
+        elseif status != JuMP.MOI.OPTIMAL || JuMP.primal_status(model) != JuMP.MOI.FEASIBLE_POINT
+            error("Sandholm1 failed to solve the sampled game (termination status: $status, primal status: $(JuMP.primal_status(model)))")
+        end
 
-    return normalgame_equilibrium_to_profile(equilibrium, sampled_game.strategy_sample)
+        push!(equilibria, normalgame_equilibrium_to_profile(equilibrium, sampled_game.strategy_sample))
+        all_equilibria || return equilibria
+        # The next NormalGames call excludes this binary assignment and reuses the model.
+    end
 end
 
 function solve(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimizer_factory)::IPG.Profile
@@ -69,4 +93,11 @@ function solve_all(sampled_game::PolymatrixSampledGame, timer::SGMTimer, optimiz
     end
 
     return equilibrium_profiles
+end
+
+function solve_all(sampled_game::PolymatrixSampledGame, timer::SGMTimer, solver::EquilibriumSolver)::Vector{IPG.Profile}
+    if IPG.get_attribute(solver, "polymatrix_solve_method") === :sandholm1
+        return sandholm1_equilibria(sampled_game, timer, solver.sampled_game_optimizer; all_equilibria = true)
+    end
+    return solve_all(sampled_game, timer, solver.sampled_game_optimizer)
 end

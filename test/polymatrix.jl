@@ -176,7 +176,9 @@ end
         )
         JuMP.MOI.Utilities.set_mock_optimize!(
             optimizer,
-            mock -> JuMP.MOI.Utilities.mock_optimize!(mock, [1.0, 1.0, 1.0, 1.0, 0.0, 0.0]),
+            # NormalGames creates probabilities, exclusion indicators, utilities,
+            # strategy payoffs and regrets for the initial one-strategy game.
+            mock -> JuMP.MOI.Utilities.mock_optimize!(mock, [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             mock -> JuMP.MOI.Utilities.mock_optimize!(mock, status),
         )
         return optimizer
