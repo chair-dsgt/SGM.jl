@@ -112,7 +112,8 @@ end
     @test sampled_game.polymatrix == SGM.get_polymatrix(game, strategies, timer)
 
     # solve dispatches to PNS by default.
-    @test IPG.value(IPG.strategy(SGM.solve(sampled_game, timer, scip_optimizer), 1), x1) ≈ 5.0
+    solver = SGM.EquilibriumSolver(scip_optimizer)
+    @test IPG.value(IPG.strategy(SGM.solve(sampled_game, timer, solver), 1), x1) ≈ 5.0
 end
 
 @testitem "Polymatrix solve method attribute" setup = [Utilities, SCIPOptimizer] begin
